@@ -92,7 +92,7 @@ class AppTroveExpoSdk: RCTEventEmitter, DeepLinkListener {
 		let config = AppTroveSDKConfig(appToken: appToken , env: environment)
 		config.setSDKType(sdkType: "react_native_sdk")
 		config.setAppSecret(secretId: dict["secretId"] as! String, secretKey: dict["secretKey"] as! String)
-		config.setSDKVersion(sdkVersion: "2.0.8")
+		config.setSDKVersion(sdkVersion: "2.1.6")
 		if (deeplinking != nil) {
 			config.setDeeplinkListerner(listener: self)
 		}
@@ -108,6 +108,7 @@ class AppTroveExpoSdk: RCTEventEmitter, DeepLinkListener {
 					config.setRegion(.NONE)
 			}
 		}
+		config.setSSLPinningEnabled(dict["sslPinningEnabled"] as? Bool ?? false)
 		AppTroveSDK.initialize(config: config)
 	}
 
@@ -129,6 +130,11 @@ class AppTroveExpoSdk: RCTEventEmitter, DeepLinkListener {
 		let param8: String = dict["param8"] as? String ?? ""
 		let param9: String = dict["param9"] as? String ?? ""
 		let param10: String = dict["param10"] as? String ?? ""
+		let param11: String = dict["param11"] as? String ?? ""
+		let param12: String = dict["param12"] as? String ?? ""
+		let param13: String = dict["param13"] as? String ?? ""
+		let param14: String = dict["param14"] as? String ?? ""
+		let param15: String = dict["param15"] as? String ?? ""
 		var ev:Dictionary<String,Any> = dict["ev"] as? Dictionary<String,Any> ?? [:]
 
 		for (key, value) in ev {
@@ -150,6 +156,11 @@ class AppTroveExpoSdk: RCTEventEmitter, DeepLinkListener {
 		event.param8  = param8
 		event.param9  = param9
 		event.param10 = param10
+		event.param11 = param11
+		event.param12 = param12
+		event.param13 = param13
+		event.param14 = param14
+		event.param15 = param15
 		for (key, value) in ev {
 			event.addEventValue(prop: key, val: value)
 		}
@@ -193,6 +204,22 @@ class AppTroveExpoSdk: RCTEventEmitter, DeepLinkListener {
 
 	@objc func waitForATTUserAuthorization(_ timeoutInterval: Int) {
 		AppTroveSDK.waitForATTUserAuthorization(timeoutInterval: timeoutInterval)
+	}
+
+	@objc func updatePostbackConversion(_ dict: NSDictionary, resolver resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
+		let conversionValue = dict["conversionValue"] as? Int ?? 0
+		let lockWindow = dict["lockWindow"] as? Bool
+		var coarseValue: AppTroveCoarseValue? = nil
+		if let coarseStr = dict["coarseValue"] as? String {
+			coarseValue = AppTroveCoarseValue(rawValue: coarseStr.lowercased())
+		}
+		AppTroveSDK.updatePostbackConversion(conversionValue, coarseValue: coarseValue, lockWindow: lockWindow) { error in
+			if let error = error {
+				reject("UPDATE_CONVERSION_FAILED", error.localizedDescription, error)
+			} else {
+				resolve("Success")
+			}
+		}
 	}
 
 	@objc func updateAppleAdsToken(_ token: String) {
@@ -271,6 +298,10 @@ class AppTroveExpoSdk: RCTEventEmitter, DeepLinkListener {
 
 	@objc func getAppTroveId(_ resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
 		resolve(AppTroveSDK.getAppTroveId())
+	}
+
+	@objc func isAppTroveIdReady(_ resolve: @escaping RCTPromiseResolveBlock, rejecter reject: @escaping RCTPromiseRejectBlock) {
+		resolve(AppTroveSDK.isAppTroveIdReady())
 	}
 	
 	@objc func trackAsOrganic(_ value: Bool) {
