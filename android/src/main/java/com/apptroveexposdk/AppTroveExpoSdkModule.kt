@@ -38,7 +38,7 @@ class AppTroveExpoSdkModule(reactContext: ReactApplicationContext) :
                     initializeMap.getString("environment") ?: ""
             )
     sdkConfig.setSDKType("react_native_sdk")
-    sdkConfig.setSDKVersion("2.0.8")
+    sdkConfig.setSDKVersion("2.1.6")
     sdkConfig.setAppSecret(
             initializeMap.getString("secretId") ?: "",
             initializeMap.getString("secretKey") ?: ""
@@ -169,6 +169,10 @@ class AppTroveExpoSdkModule(reactContext: ReactApplicationContext) :
       }
     }
 
+    if (checkKey(initializeMap, "sslPinningEnabled")) {
+      sdkConfig.setSSLPinningEnabled(initializeMap.getBoolean("sslPinningEnabled"))
+    }
+
     com.apptrove.sdk.AppTroveSDK.initialize(sdkConfig)
   }
 
@@ -181,6 +185,11 @@ class AppTroveExpoSdkModule(reactContext: ReactApplicationContext) :
   fun getAppTroveId(promise: Promise) {
     val id = com.apptrove.sdk.AppTroveSDK.getAppTroveId()
     promise.resolve(id)
+  }
+
+  @ReactMethod
+  fun isAppTroveIdReady(promise: Promise) {
+    promise.resolve(com.apptrove.sdk.AppTroveSDK.isAppTroveIdReady())
   }
 
   @ReactMethod
@@ -395,6 +404,11 @@ class AppTroveExpoSdkModule(reactContext: ReactApplicationContext) :
     appTroveEvent.param8 = eventMap.getString("param8")
     appTroveEvent.param9 = eventMap.getString("param9")
     appTroveEvent.param10 = eventMap.getString("param10")
+    appTroveEvent.param11 = if (checkKey(eventMap, "param11")) eventMap.getString("param11") else null
+    appTroveEvent.param12 = if (checkKey(eventMap, "param12")) eventMap.getString("param12") else null
+    appTroveEvent.param13 = if (checkKey(eventMap, "param13")) eventMap.getString("param13") else null
+    appTroveEvent.param14 = if (checkKey(eventMap, "param14")) eventMap.getString("param14") else null
+    appTroveEvent.param15 = if (checkKey(eventMap, "param15")) eventMap.getString("param15") else null
     appTroveEvent.revenue = eventMap.getDouble("revenue")
 
     val eventValues = AppTroveUtil.toMap(eventMap.getMap("ev"))

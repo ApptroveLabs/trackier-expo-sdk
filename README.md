@@ -11,6 +11,7 @@ this is apptrove expo and react-native package
     * [Retrieve your app token](#qs-retrieve-app-token)
     * [Getting Google Advertising ID](#qs-getting-gaid)
     * [Initialize the SDK](#qs-initialize-sdk)
+    * [SSL Pinning](#qs-ssl-pinning)
     * [Events Tracking](#qs-track-events)
     * [Revenue Events Tracking](#qs-track-event-with-currencey)
     * [Pass the custom params in events](#qs-add-custom-parms-event)
@@ -45,6 +46,13 @@ For Yarn
 $ yarn add apptrove-expo-sdk
 ```
 
+The latest native iOS SDK (`apptrove-ios-sdk` 2.1.6) is published to AppTrove's own specs repo. The public CocoaPods trunk only has versions up to 2.0.9. If you use the Expo config plugin below, it adds these lines for you. Otherwise, add them at the top of your app's `ios/Podfile`, with the AppTrove source **above** the default CocoaPods source:
+
+```ruby
+source 'https://github.com/ApptroveLabs/AppTroveSpecs.git'
+source 'https://cdn.cocoapods.org/'
+```
+
 For iOS app, make sure to go to ios folder and install CocoaPods dependencies:
 
 ```sh
@@ -64,8 +72,8 @@ If you're using Expo, the SDK includes a config plugin that automatically config
 ```
 
 The plugin will automatically:
-- Add the required Android dependency (`com.google.android.gms:play-services-ads-identifier:18.0.1`)
-- Add the iOS pod (`apptrove-ios-sdk`) to your Podfile
+- Add the required Android dependency (`com.google.android.gms:play-services-ads-identifier:18.2.0`)
+- Add the AppTrove specs source to the top of your `ios/Podfile`, so `pod install` can resolve `apptrove-ios-sdk` 2.1.6. If your Podfile declares no sources of its own, it also adds the CocoaPods CDN source, which CocoaPods otherwise stops using once any source is declared. The iOS pod itself comes in through the `apptrove-expo-sdk` podspec.
 
 After adding the plugin, run:
 ```sh
@@ -99,22 +107,23 @@ dependencies {
 }
 ```
 
-**Note:** The AppTrove Android SDK (`com.apptrove:android-sdk:2.0.0`) is available on [Maven Central](https://mvnrepository.com/artifact/com.apptrove/android-sdk).
+**Note:** The AppTrove Android SDK (`com.apptrove:android-sdk:2.1.6`) is available on [Maven Central](https://mvnrepository.com/artifact/com.apptrove/android-sdk).
 
 #### iOS Dependencies
 
-The following CocoaPod is required for iOS and will be automatically added by the Expo config plugin, or you can add it manually to your `Podfile`:
+The `apptrove-expo-sdk` podspec depends on `apptrove-ios-sdk` 2.1.6, so you do not add the pod yourself. Make sure the AppTrove specs source is at the top of your `Podfile` (the Expo config plugin adds it):
 
 ```ruby
-pod 'apptrove-ios-sdk'
+source 'https://github.com/ApptroveLabs/AppTroveSpecs.git'
+source 'https://cdn.cocoapods.org/'
 ```
 
-After adding the pod, run:
+Then run:
 ```sh
 $ cd ios && pod install
 ```
 
-**Note:** The AppTrove iOS SDK (`apptrove-ios-sdk`) is available on CocoaPods.
+**Note:** `apptrove-ios-sdk` 2.1.x is served from [AppTroveSpecs](https://github.com/ApptroveLabs/AppTroveSpecs), not CocoaPods trunk.
 
 #### Expo Config Plugin Dependency
 
@@ -221,7 +230,15 @@ AppTroveConfig.EnvironmentDevelopment
 AppTroveConfig.EnvironmentProduction
 ```
 
+### <a id="qs-ssl-pinning"></a>SSL Pinning
 
+The SDK can pin the SSL certificates of the AppTrove servers on both Android and iOS. When enabled, the SDK only connects to AppTrove servers whose certificate chain matches the pinned keys, which blocks man-in-the-middle attacks. It is disabled by default. While it is enabled, debugging proxies such as Charles or Proxyman cannot see the SDK's requests. Enable it on the config before initializing the SDK:
+
+```tsx
+const apptroveConfig = new AppTroveConfig("xxxx-xx-4505-bc8b-xx", AppTroveConfig.EnvironmentProduction);
+apptroveConfig.setSSLPinningEnabled(true);
+AppTroveSDK.initialize(apptroveConfig);
+```
 
 ### <a id="qs-track-events"></a>Events Tracking
 
@@ -385,6 +402,8 @@ export default function App() {
 
 ### <a id="qs-add-custom-parms-event"></a>Pass the custom params in events
 
+Events support the built-in params `param1` to `param15` (strings), e.g. `apptroveEvent.param11 = "value";`. For anything else, use `apptroveEvent.ev` / `setEventValue` as shown below.
+
 ```tsx
 
   import { useState, useEffect } from 'react';
@@ -531,6 +550,11 @@ export default function App() {
     var apptroveId = await AppTroveSDK.getAppTroveId();
     await analytics().setUserProperty('ct_objectId', apptroveId); 
   ``` 
+
+* To know whether the AppTrove server has already accepted the install (so the ID above is known to the server, e.g. before using it for S2S calls), use `isAppTroveIdReady()`. It returns `false` before `initialize` and until the install is accepted:
+  ```js
+    const ready = await AppTroveSDK.isAppTroveIdReady();
+  ```
 
 * Adding the above code to your app sets up a common identifier. 
 * Set the `app_remove` event as a conversion event in Firebase. 
@@ -706,6 +730,23 @@ SKAdNetwork attribution is handled automatically on iOS — no setup or SDK call
 
 - The SDK registers with SKAdNetwork once on `initialize` (conversion value `0`, persisted locally so it only happens once).
 - After every successful session or `trackEvent`, the SDK calls the AppTrove SKAN compute API and automatically updates Apple with the fine conversion value, coarse conversion value, and lock window whenever the response indicates the postback is active.
+
+You can also set the conversion value yourself:
+
+```tsx
+import { AppTroveSDK, AppTroveCoarseValue } from 'apptrove-expo-sdk';
+
+// conversionValue: 0-63 (fine value). coarseValue and lockWindow are optional and apply on iOS 16.1+.
+AppTroveSDK.updatePostbackConversion(10, AppTroveCoarseValue.HIGH, false)
+  .then(result => console.log('Conversion value updated: ', result)) // "Success"
+  .catch(e => console.log('Conversion value update failed: ', e));
+```
+
+Note:
+- The value you set stays until the SDK's next automatic update (after the next session or event), which replaces it with the value mapped on the AppTrove server.
+- `lockWindow: true` locks the current conversion window, so Apple ignores any later update in that window, including the SDK's automatic ones. Use `false` unless you mean to lock it.
+- This is iOS only. On Android it resolves with "Not supported on Android".
+- SKAdNetwork does not work on the iOS simulator, where Apple returns `SKANErrorDomain error 10`; test on a real device.
 
 ## <a id="qs-progaurd-settings"></a>Proguard Settings 
 

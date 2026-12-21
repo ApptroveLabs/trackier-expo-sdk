@@ -16,7 +16,7 @@ Pod::Spec.new do |s|
 
   s.source_files = "ios/**/*.{h,m,mm,swift}"
   s.requires_arc = true
-  s.dependency "apptrove-ios-sdk"
+  s.dependency "apptrove-ios-sdk", "2.1.6"
   
   # Enable Swift module support
   s.pod_target_xcconfig = {

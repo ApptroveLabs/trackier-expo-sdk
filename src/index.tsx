@@ -94,6 +94,15 @@ const AppTroveGender = {
   OTHERS: "others"
 };
 
+const AppTroveCoarseValue = {
+  LOW: 'low',
+  MEDIUM: 'medium',
+  HIGH: 'high',
+} as const;
+
+type AppTroveCoarseValueType =
+  (typeof AppTroveCoarseValue)[keyof typeof AppTroveCoarseValue];
+
 class AppTroveConfig {
   appToken: string;
   environment: string;
@@ -109,6 +118,7 @@ class AppTroveConfig {
   appId: string = ''; // Default App ID
   encryptionKey: string = ''; // Default Encryption Key
   encryptionType: string = 'AES_GCM'; // Default Encryption Type
+  sslPinningEnabled: boolean = false; // SSL certificate pinning, off by default
 
   static EnvironmentDevelopment: string = "development";
   static EnvironmentProduction: string = "production";
@@ -182,12 +192,17 @@ class AppTroveConfig {
   setEncryptionType(value: string): void {
     this.encryptionType = value;
   }
+
+  setSSLPinningEnabled(value: boolean): void {
+    this.sslPinningEnabled = value === true;
+  }
 }
 
 interface AppTroveSDKProps {
   initialize(config: AppTroveConfig): void;
   setEnabled(value: boolean): void;
   getAppTroveId(): Promise<string>;
+  isAppTroveIdReady(): Promise<boolean>;
   setUserId(userId: string): void;
   setUserEmail(userEmail: string): void;
   setUserName(userName: string): void;
@@ -199,6 +214,11 @@ interface AppTroveSDKProps {
   setUserAdditionalDetails(userAdditionalMap: Record<string, any>): void;
   waitForATTUserAuthorization(timeoutInterval: number): void;
   updateAppleAdsToken(token: string): void;
+  updatePostbackConversion(
+    conversionValue: number,
+    coarseValue?: AppTroveCoarseValueType,
+    lockWindow?: boolean
+  ): Promise<string>;
   subscribeDeeplink(): void;
   fireInstall(): void;
   parseDeepLink(value: string): void;
@@ -242,6 +262,11 @@ let AppTroveSDK: AppTroveSDKProps = {
   getAppTroveId: async function () {
     const id = await module_apptrove.getAppTroveId();
     return id;
+  },
+
+  isAppTroveIdReady: async function () {
+    const ready = await module_apptrove.isAppTroveIdReady();
+    return ready === true;
   },
 
   setUserId: function (userId: string) {
@@ -291,6 +316,24 @@ let AppTroveSDK: AppTroveSDKProps = {
     if (Platform.OS === 'ios') {
       module_apptrove.updateAppleAdsToken(token);
     }
+  },
+
+  updatePostbackConversion: function (
+    conversionValue: number,
+    coarseValue?: AppTroveCoarseValueType,
+    lockWindow?: boolean
+  ): Promise<string> {
+    if (Platform.OS !== 'ios') {
+      return Promise.resolve('Not supported on Android');
+    }
+    const params: Record<string, any> = { conversionValue: conversionValue };
+    if (coarseValue !== null && coarseValue !== undefined) {
+      params.coarseValue = coarseValue;
+    }
+    if (lockWindow !== null && lockWindow !== undefined) {
+      params.lockWindow = lockWindow;
+    }
+    return module_apptrove.updatePostbackConversion(params);
   },
 
   subscribeDeeplink: function () {
@@ -400,7 +443,7 @@ let AppTroveSDK: AppTroveSDKProps = {
 
   trackEvent: function (apptroveEvent: AppTroveEvent) {
     let isValidArgs = true;
-    const props = ['eventId', 'orderId', 'currency', 'couponCode', 'productId', 'param1', 'param2', 'param3', 'param4', 'param5', 'param6', 'param7', 'param8', 'param9', 'param10'];
+    const props = ['eventId', 'orderId', 'currency', 'couponCode', 'productId', 'param1', 'param2', 'param3', 'param4', 'param5', 'param6', 'param7', 'param8', 'param9', 'param10', 'param11', 'param12', 'param13', 'param14', 'param15'];
 
     props.forEach((v) => {
       const value = (apptroveEvent as any)[v];
@@ -458,6 +501,11 @@ class AppTroveEvent {
   param8: string | null = null;
   param9: string | null = null;
   param10: string | null = null;
+  param11: string | null = null;
+  param12: string | null = null;
+  param13: string | null = null;
+  param14: string | null = null;
+  param15: string | null = null;
   revenue: number = 0;
   ev: Record<string, any> = {};
 
@@ -491,7 +539,7 @@ class AppTroveEvent {
 
 }
 
-export { AppTroveConfig, AppTroveSDK, AppTroveEvent, AppTroveDeepLink, AppTroveGender };
+export { AppTroveConfig, AppTroveSDK, AppTroveEvent, AppTroveDeepLink, AppTroveGender, AppTroveCoarseValue };
 
 // Also export for CommonJS compatibility
 module.exports = {
@@ -499,5 +547,6 @@ module.exports = {
   AppTroveSDK,
   AppTroveEvent,
   AppTroveDeepLink,
-  AppTroveGender
+  AppTroveGender,
+  AppTroveCoarseValue
 }
